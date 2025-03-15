@@ -1,0 +1,116 @@
+-- MySQL version of tables
+-- 设备信息
+CREATE TABLE machines (
+    设备编号 VARCHAR(255) PRIMARY KEY,
+    设备名称 VARCHAR(255),
+    稼动率 DOUBLE,
+    最大负荷 DOUBLE,
+    休息制度 VARCHAR(255),
+    标记颜色 VARCHAR(255),
+    特殊属性 INT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+-- 特殊属性说明
+-- 第1位
+-- 0: 无特殊属性
+-- 1: 不计算负荷，当且仅当工序单位非秒
+-- 第2~3位
+-- 00: 白班夜班都工作
+-- 01: 白班工作
+-- 10: 夜班工作
+
+-- 流转条件说明
+-- 0(b00):当上一工序完成一部分时开始本工序，本工序完成一部分时开始下一工序
+-- 1(b01):当上一工序完成一部分时开始本工序，本工序完成全部时开始下一工序
+-- 2(b10):当上一工序完成全部时开始本工序，本工序完成一部分时开始下一工序
+-- 3(b11):当上一工序完成全部时开始本工序，本工序完成全部时开始下一工序
+CREATE TABLE steps (
+    工序名称 VARCHAR(255) PRIMARY KEY,
+    流转条件 INT,
+    时间单位 VARCHAR(255)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE step_machs (
+    工序名称 VARCHAR(255),
+    设备编号 VARCHAR(255),
+    PRIMARY KEY (工序名称, 设备编号),
+    FOREIGN KEY (工序名称) REFERENCES steps(工序名称),
+    FOREIGN KEY (设备编号) REFERENCES machines(设备编号)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 工艺信息 次序从0开始
+CREATE TABLE process (
+    工艺名称 VARCHAR(255),
+    工序次序 INT,
+    工序名称 VARCHAR(255),
+    PRIMARY KEY (工艺名称, 工序次序),
+    FOREIGN KEY (工序名称) REFERENCES steps(工序名称)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 工单信息
+CREATE TABLE works (
+    工单号 VARCHAR(255),
+    存货编号 VARCHAR(255),
+    存货全名 VARCHAR(255),
+    规格 VARCHAR(255),
+    型号 VARCHAR(255),
+    工艺名称 VARCHAR(255),
+    计划数量 INT,
+    交货期限 VARCHAR(255),
+    PRIMARY KEY (工单号, 存货编号, 工艺名称),
+    FOREIGN KEY (工艺名称) REFERENCES process(工艺名称)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 工单完成情况
+CREATE TABLE work_finished (
+    工单号 VARCHAR(255),
+    存货编号 VARCHAR(255),
+    工艺名称 VARCHAR(255),
+    工序次序 INT,
+    完成数量 INT,
+    PRIMARY KEY (工单号, 存货编号, 工艺名称, 工序次序),
+    FOREIGN KEY (工单号, 存货编号) REFERENCES works(工单号, 存货编号),
+    FOREIGN KEY (工艺名称, 工序次序) REFERENCES process(工艺名称, 工序次序)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- 工序时间
+CREATE TABLE step_time (
+    工单号 VARCHAR(255),
+    存货编号 VARCHAR(255),
+    工艺名称 VARCHAR(255),
+    工序名称 VARCHAR(255),
+    参数值 DOUBLE,
+    PRIMARY KEY (工单号, 存货编号, 工艺名称, 工序名称),
+    FOREIGN KEY (工单号, 存货编号, 工艺名称) REFERENCES works(工单号, 存货编号, 工艺名称),
+    FOREIGN KEY (工序名称) REFERENCES steps(工序名称)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 锁定的计划 可能出现多设备
+CREATE TABLE locked_plans (
+    时间 VARCHAR(255),
+    工单号 VARCHAR(255),
+    存货编号 VARCHAR(255),
+    工艺名称 VARCHAR(255),
+    工序次序 INT,
+    工序名称 VARCHAR(255),
+    设备编号 VARCHAR(255),
+    计划数量 INT,
+    计划时间 DOUBLE,
+    PRIMARY KEY (时间, 工单号, 存货编号, 工艺名称, 工序次序, 设备编号),
+    FOREIGN KEY (工单号, 存货编号, 工艺名称) REFERENCES works(工单号, 存货编号, 工艺名称),
+    FOREIGN KEY (工序名称, 设备编号) REFERENCES step_machs(工序名称, 设备编号);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 完成情况 暂不设置外键约束，仅作为记录
+CREATE TABLE finished_plans (
+    时间 VARCHAR(255),
+    工单号 VARCHAR(255),
+    存货编号 VARCHAR(255),
+    工艺名称 VARCHAR(255),
+    工序次序 INT,
+    工序名称 VARCHAR(255),
+    设备编号 VARCHAR(255),
+    计划数量 INT,
+    计划时间 DOUBLE,
+    完成数量 INT,
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

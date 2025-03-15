@@ -1,0 +1,6 @@
+<RCC>
+    <qresource prefix="/">
+        <file>resources/styles/light_theme.qss</file>
+        <file>resources/styles/dark_theme.qss</file>
+    </qresource>
+</RCC>

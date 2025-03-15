@@ -1,0 +1,107 @@
+#ifndef GREEDY_MODEL_HPP
+#define GREEDY_MODEL_HPP
+
+#include <vector>
+#include <string>
+#include <map>
+
+const double MIN_TIME = 1; // 最小加工时间，单位：小时
+
+// 设备信息
+struct Machine
+{
+    // 设备编号
+    std::string mach_id;
+    // 休息制度（周几）
+    int rest_day; // 对应位为1表示休息 0-6 代表周日到周六
+    // 工作时间 （白/夜/白夜）
+    int work_time; // 0-白夜，1-白班，2-夜班
+    // 半日产能(最大负荷)
+    int capacity;
+    // 稼动率
+    double urate;
+
+    // 负荷
+    std::vector<double> load;
+    // 不计算负荷
+    bool no_load;
+};
+
+
+// 工序信息
+struct Step
+{
+    // 工序名称
+    std::string step_name;
+    // 设备
+    std::vector<Machine*> machs;
+    // 流转条件
+    bool inCond, outCond; // 0-无条件，1-全部完成
+    // 时间单位
+    int time_unit; // 0-秒 1-半天 2-天
+};
+
+
+// 工艺信息
+struct Process
+{
+    // 工艺名称
+    std::string process_name;
+    // 工序
+    std::vector<Step*> steps;
+};
+
+
+// 一个任务单元
+struct Cell
+{
+    Cell() : mach(nullptr), num(0), time(0), locked(false) {}
+    Cell(Machine* m, int n, double t, bool l = false) : mach(m), num(n), time(t), locked(l) {}
+    Machine* mach;
+    int num;
+    double time;
+    bool locked;
+};
+
+
+// 单位时间内的生产计划（一般为半天）
+struct Period
+{
+    Period(int step_num) 
+    {
+        cells.resize(step_num);
+    }
+
+    std::vector<std::vector<Cell> > cells;
+};
+
+// 工单信息
+struct Order
+{
+    // 工单编号
+    std::string order_id;
+    // 存货编号
+    std::string stock_id;
+    
+    // 工艺
+    Process* process;
+
+    // 交货日期
+    std::string deadline;
+    // 计划数量
+    int plan_num;
+
+    // 工序时间
+    std::vector<int> process_time;
+    // 当前进度
+    std::vector<int> progress; 
+
+    // 计划
+    std::vector<Period> plan;
+    // 实际用时（单位：半天）
+    int actual_pers;
+};
+
+
+
+#endif // GREEDY_MODEL_HPP
