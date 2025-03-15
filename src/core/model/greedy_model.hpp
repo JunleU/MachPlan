@@ -17,7 +17,7 @@ struct Machine
     // 工作时间 （白/夜/白夜）
     int work_time; // 0-白夜，1-白班，2-夜班
     // 半日产能(最大负荷)
-    int capacity;
+    double capacity;
     // 稼动率
     double urate;
 
@@ -91,7 +91,7 @@ struct Order
     // 计划数量
     int plan_num;
 
-    // 工序时间
+    // 工序时间 按工序次序排列 可能有重复
     std::vector<int> process_time;
     // 当前进度
     std::vector<int> progress; 

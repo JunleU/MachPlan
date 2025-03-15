@@ -79,14 +79,15 @@ CREATE TABLE step_time (
     存货编号 VARCHAR(255),
     工艺名称 VARCHAR(255),
     工序名称 VARCHAR(255),
-    参数值 DOUBLE,
+    参数值 INT,
     PRIMARY KEY (工单号, 存货编号, 工艺名称, 工序名称),
     FOREIGN KEY (工单号, 存货编号, 工艺名称) REFERENCES works(工单号, 存货编号, 工艺名称),
     FOREIGN KEY (工序名称) REFERENCES steps(工序名称)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- 锁定的计划 可能出现多设备
-CREATE TABLE locked_plans (
+-- 计划 可能出现多设备
+-- 时间格式为YYYY-MM-DD-0/1，0表示白班，1表示夜班
+CREATE TABLE plans (
     时间 VARCHAR(255),
     工单号 VARCHAR(255),
     存货编号 VARCHAR(255),
@@ -95,7 +96,8 @@ CREATE TABLE locked_plans (
     工序名称 VARCHAR(255),
     设备编号 VARCHAR(255),
     计划数量 INT,
-    计划时间 DOUBLE,
+    计划时长 DOUBLE,
+    是否锁定 INT,
     PRIMARY KEY (时间, 工单号, 存货编号, 工艺名称, 工序次序, 设备编号),
     FOREIGN KEY (工单号, 存货编号, 工艺名称) REFERENCES works(工单号, 存货编号, 工艺名称),
     FOREIGN KEY (工序名称, 设备编号) REFERENCES step_machs(工序名称, 设备编号);

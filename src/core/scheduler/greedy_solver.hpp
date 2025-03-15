@@ -1,8 +1,8 @@
 #ifndef GREEDY_SOLVER_HPP
 #define GREEDY_SOLVER_HPP
 
-#include "../model/greedy_model.hpp" // TODO: 优化路径
-#include "time_tools.hpp"
+#include "model/greedy_model.hpp" // TODO: 优化路径
+#include "scheduler/time_tools.hpp"
 #include <algorithm> // std::sort
 
 // 贪心算法求解器

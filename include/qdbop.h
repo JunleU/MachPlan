@@ -1,0 +1,60 @@
+#ifndef QDBOP_H
+#define QDBOP_H
+
+/* 这是基于 Qt mysql 引擎的MySQL数据库操作API */
+
+#include <QSqlDatabase>
+#include <QSqlQuery>
+#include <QSqlError>
+#include <QSqlRecord>
+#include <QVector>
+#include <QStringList>
+#include <QMessageBox>
+#include <QDebug>
+
+class QDBOP
+{
+private:
+    static QSqlDatabase db;
+
+public:
+    // 连接数据库
+    static int connect(QString host, QString dbname, QString user, QString passwd);
+
+    // 断开数据库
+    static int disconnect();
+
+    // 执行SQL语句
+    static int exec(QString sql);
+
+    // 执行SELECT语句
+    static QVector<QStringList> select(QString attr, QString table, QString cond);
+
+    // 获取工单信息, attrs为要获取的属性，cond为条件
+    static QVector<QStringList> getWorkInfos(QString attr, QString cond);
+
+    // 获取设备信息
+    static QVector<QStringList> getMachInfos(QString attr, QString cond);
+
+    // 获取工艺信息
+    static QVector<QStringList> getProcessInfos(QString attr, QString cond);
+
+    // 获取工序信息
+    static QVector<QStringList> getStepInfos(QString attr, QString cond);
+
+    // 获取工序设备
+    static QVector<QStringList> getStepMachs(QString step_id, QString cond);
+
+    // 获取工序时间
+    static QVector<QStringList> getStepTimes(QString cond);
+
+    // 获取工单进度
+    static QVector<QStringList> getOrderProgress(QString cond);
+
+    // 获取计划信息
+    static QVector<QStringList> getPlanInfos(QString cond);
+
+};
+
+
+#endif // QDBOP_H

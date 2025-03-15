@@ -26,7 +26,10 @@ HEADERS += \
     include/planwidget.h \
     include/workorderwidget.h \
     include/machinewidget.h \
-    include/processwidget.h
+    include/processwidget.h \
+    src/core/model/greedy_model.hpp \
+    src/core/scheduler/greedy_solver.hpp \
+    src/core/scheduler/time_tools.hpp
 
 FORMS += \
     src/ui/forms/machinewidget.ui \
@@ -36,7 +39,9 @@ FORMS += \
     src/ui/forms/dashboardwidget.ui \
     src/ui/forms/mainwindow.ui
 
-INCLUDEPATH += include
+INCLUDEPATH += \
+    include \
+    src/core
 
 
 # Default rules for deployment.
