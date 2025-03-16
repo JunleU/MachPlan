@@ -22,6 +22,9 @@ public:
     // 优化
     void optimize(Order*);
 
+    // 获取开始时间
+    std::string getStartTime() { return _start_time; }
+
 private:
     std::string _start_time;
 

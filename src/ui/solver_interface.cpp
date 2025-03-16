@@ -1,5 +1,6 @@
 #include "solver_interface.h"
 #include "qdbop.h"
+#include <QDate>
 
 ModelManager* DSI::model_manager = nullptr;
 GreedySolver* DSI::solver = nullptr;
@@ -42,7 +43,7 @@ int ModelManager::readMachFromDB()
     QVector<QStringList> machs = QDBOP::getMachInfos("设备编号,稼动率,最大负荷,休息制度,特殊属性", "");
     for (auto& m : machs) {
         Machine* mach = new Machine();
-        mach->mach_id = m[0].toStdString();       // 设备编号
+        mach->mach_id = m[0].toStdWString();       // 设备编号
         mach->urate = m[1].toDouble();            // 稼动率
         mach->capacity = m[2].toDouble();         // 最大负荷(半日产能)
         
@@ -96,7 +97,7 @@ int ModelManager::readStepFromDB()
     QVector<QStringList> steps = QDBOP::getStepInfos("工序名称,流转条件,时间单位", "");
     for (auto& s : steps) {
         Step* step = new Step();
-        step->step_name = s[0].toStdString(); // 工序名称
+        step->step_name = s[0].toStdWString(); // 工序名称
         step->inCond = s[1].toInt() >> 1;          // 流入条件
         step->outCond = s[1].toInt() & 1;         // 流出条件
         step->time_unit = 0;
@@ -107,10 +108,10 @@ int ModelManager::readStepFromDB()
         }
         
         // 获取工序设备
-        QVector<QStringList> machs = QDBOP::getStepMachs(QString::fromStdString(step->step_name), "ORDER BY 设备编号");
+        QVector<QStringList> machs = QDBOP::getStepMachs(QString::fromStdWString(step->step_name), "ORDER BY 设备编号");
         for (auto& m : machs) {
             for (auto& mach : this->machines) {
-                if (mach->mach_id == m[0].toStdString()) {
+                if (mach->mach_id == m[0].toStdWString()) {
                     step->machs.push_back(mach);
                     break;
                 }
@@ -138,14 +139,14 @@ int ModelManager::readProcessFromDB()
     QVector<QStringList> processes = QDBOP::getProcessInfos("DISTINCT 工艺名称", "");
     for (auto& p : processes) {
         Process* process = new Process();
-        process->process_name = p[0].toStdString(); // 工艺名称
+        process->process_name = p[0].toStdWString(); // 工艺名称
         
         // 获取工艺工序
         QVector<QStringList> steps = QDBOP::getStepInfos("工序名称", "WHERE 工艺名称='" + 
-            QString::fromStdString(process->process_name) + "' ORDER BY 工序次序");
+            QString::fromStdWString(process->process_name) + "' ORDER BY 工序次序");
         for (auto& s : steps) {
             for (auto& step : this->steps) {
-                if (step->step_name == s[0].toStdString()) {
+                if (step->step_name == s[0].toStdWString()) {
                     process->steps.push_back(step);
                     break;
                 }
@@ -175,11 +176,11 @@ int ModelManager::readOrderAndPlanFromDB(QString start_time)
         "工单号,存货编号,工艺名称,计划数量,交货期限", "");
     for (auto& o : orders) {
         Order* order = new Order();
-        order->order_id = o[0].toStdString();     // 工单号
-        order->stock_id = o[1].toStdString();     // 存货编号
+        order->order_id = o[0].toStdWString();     // 工单号
+        order->stock_id = o[1].toStdWString();     // 存货编号
         
         // 查找对应的工艺
-        std::string process_name = o[2].toStdString();
+        std::wstring process_name = o[2].toStdWString();
         for (auto& p : this->processes) {
             if (p->process_name == process_name) {
                 order->process = p;
@@ -203,7 +204,7 @@ int ModelManager::readOrderAndPlanFromDB(QString start_time)
             "WHERE 工单号='" + o[0] + "' AND 存货编号='" + o[1] + "' AND 工艺名称='" + o[2] + "'");
         for (auto& st : stepTimes) {
             for (int i = 0; i < stepCount; i++) {
-                if (order->process->steps[i]->step_name == st[0].toStdString()) {
+                if (order->process->steps[i]->step_name == st[0].toStdWString()) {
                     order->process_time[i] = st[1].toInt();
                     // break; 不跳过，因为可能有重复的工序
                 }
@@ -243,7 +244,7 @@ int ModelManager::readOrderAndPlanFromDB(QString start_time)
             }
             Machine* mach = nullptr;
             for (auto& m : this->machines) {
-                if (m->mach_id == p[2].toStdString()) {
+                if (m->mach_id == p[2].toStdWString()) {
                     mach = m;
                     break;
                 }
@@ -301,21 +302,24 @@ void DSI::writeToDB()
     // TODO: 可以优化为只删除指定时间后的计划
     QDBOP::exec("DELETE FROM plans");
 
+    QString start_time = QString::fromStdString(solver->getStartTime());
+    QDate sdate = QDate::fromString(start_time.left(10), "yyyy-MM-dd");
+
     // 写入计划, 包括锁定计划和未锁定计划
     for (auto& order : model_manager->orders) {
         for (size_t i = 0; i < order->plans.size(); ++i) {
             for (size_t j = 0; j < order->plans[i].cells.size(); ++j) {
                 for (auto& cell : order->plans[i].cells[j]) {
-                    QString time = QString::fromStdString(calculateDateFromIndex(i)) + "-" + (i % 2 == 0 ? "0" : "1");
+                    QString time = sdate.addDays(i / 2).toString("yyyy-MM-dd") + "-" + QString::number(i % 2);
                     QString sql = QString("INSERT INTO plans (时间, 工单号, 存货编号, 工艺名称, 工序次序, 工序名称, 设备编号, 计划数量, 计划时长, 是否锁定) "
                                           "VALUES ('%1', '%2', '%3', '%4', %5, '%6', '%7', %8, %9, %10)")
                                       .arg(time)
-                                      .arg(QString::fromStdString(order->order_id))
-                                      .arg(QString::fromStdString(order->stock_id))
-                                      .arg(QString::fromStdString(order->process->process_name))
+                                      .arg(QString::fromStdWString(order->order_id))
+                                      .arg(QString::fromStdWString(order->stock_id))
+                                      .arg(QString::fromStdWString(order->process->process_name))
                                       .arg(j)
-                                      .arg(QString::fromStdString(order->process->steps[j]->step_name))
-                                      .arg(QString::fromStdString(cell.mach->mach_id))
+                                      .arg(QString::fromStdWString(order->process->steps[j]->step_name))
+                                      .arg(QString::fromStdWString(cell.mach->mach_id))
                                       .arg(cell.num)
                                       .arg(cell.time)
                                       .arg(cell.locked ? 1 : 0);

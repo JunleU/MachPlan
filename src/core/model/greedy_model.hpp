@@ -11,7 +11,7 @@ const double MIN_TIME = 1; // 最小加工时间，单位：小时
 struct Machine
 {
     // 设备编号
-    std::string mach_id;
+    std::wstring mach_id;
     // 休息制度（周几）
     int rest_day; // 对应位为1表示休息 0-6 代表周日到周六
     // 工作时间 （白/夜/白夜）
@@ -32,7 +32,7 @@ struct Machine
 struct Step
 {
     // 工序名称
-    std::string step_name;
+    std::wstring step_name;
     // 设备
     std::vector<Machine*> machs;
     // 流转条件
@@ -46,7 +46,7 @@ struct Step
 struct Process
 {
     // 工艺名称
-    std::string process_name;
+    std::wstring process_name;
     // 工序
     std::vector<Step*> steps;
 };
@@ -79,9 +79,9 @@ struct Period
 struct Order
 {
     // 工单编号
-    std::string order_id;
+    std::wstring order_id;
     // 存货编号
-    std::string stock_id;
+    std::wstring stock_id;
     
     // 工艺
     Process* process;
