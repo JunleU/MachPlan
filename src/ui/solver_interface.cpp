@@ -269,11 +269,16 @@ void DSI::readFromDB(QString start_time)
     if (solver == nullptr) {
         solver = new GreedySolver();
     }
+
+    // 读取一系列数据库数据, 开启事务, 保证数据一致性
+    QDBOP::startTransaction();
     
     model_manager->readMachFromDB();
     model_manager->readStepFromDB();
     model_manager->readProcessFromDB();
     model_manager->readOrderAndPlanFromDB(start_time);
+
+    QDBOP::commit();
 
     solver->init(model_manager->machines, model_manager->steps, 
         model_manager->processes, model_manager->orders);
@@ -298,9 +303,18 @@ void DSI::writeToDB()
         return;
     }
 
+    int res = QDBOP::startTransaction();
+    if (res != 0) {
+        return;
+    }
+
     // 先删除所有计划
     // TODO: 可以优化为只删除指定时间后的计划
-    QDBOP::exec("DELETE FROM plans");
+    res = QDBOP::exec("DELETE FROM plans");
+    if (res != 0) {
+        QDBOP::rollback();
+        return;
+    }
 
     QString start_time = QString::fromStdString(solver->getStartTime());
     QDate sdate = QDate::fromString(start_time.left(10), "yyyy-MM-dd");
@@ -323,9 +337,18 @@ void DSI::writeToDB()
                                       .arg(cell.num)
                                       .arg(cell.time)
                                       .arg(cell.locked ? 1 : 0);
-                    QDBOP::exec(sql);
+                    res = QDBOP::exec(sql);
+                    if (res != 0) {
+                        QDBOP::rollback();
+                        return;
+                    }
                 }
             }
         }
+    }
+
+    res = QDBOP::commit();
+    if (res != 0) {
+        return;
     }
 }

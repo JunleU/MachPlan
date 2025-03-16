@@ -27,6 +27,15 @@ public:
     // 执行SQL语句
     static int exec(QString sql);
 
+    // 开启事务
+    static int startTransaction();
+
+    // 提交事务
+    static int commit();
+
+    // 回滚事务
+    static int rollback();
+
     // 执行SELECT语句
     static QVector<QStringList> select(QString attr, QString table, QString cond);
 
@@ -43,16 +52,16 @@ public:
     static QVector<QStringList> getStepInfos(QString attr, QString cond);
 
     // 获取工序设备
-    static QVector<QStringList> getStepMachs(QString step_id, QString cond);
+    static QVector<QStringList> getStepMachs(QString step_name, QString order);
 
     // 获取工序时间
-    static QVector<QStringList> getStepTimes(QString cond);
+    static QVector<QStringList> getStepTimes(QString attr, QString cond);
 
     // 获取工单进度
-    static QVector<QStringList> getOrderProgress(QString cond);
+    static QVector<QStringList> getOrderProgress(QString attr, QString cond);
 
     // 获取计划信息
-    static QVector<QStringList> getPlanInfos(QString cond);
+    static QVector<QStringList> getPlanInfos(QString attr, QString cond);
 
 };
 

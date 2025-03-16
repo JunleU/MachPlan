@@ -10,7 +10,7 @@ CONFIG += c++17
 #DEFINES += QT_DISABLE_DEPRECATED_BEFORE=0x060000    # disables all the APIs deprecated before Qt 6.0.0
 
 SOURCES += \
-    src/database/dbop.cpp \
+    src/database/qdbop.cpp \
     src/ui/widgets/processwidget.cpp \
     src/ui/widgets/machinewidget.cpp \
     src/ui/widgets/workorderwidget.cpp \
@@ -21,7 +21,7 @@ SOURCES += \
 
 HEADERS += \
     include/dashboardwidget.h \
-    include/dbop.h \
+    include/qdbop.h \
     include/mainwindow.h \
     include/planwidget.h \
     include/workorderwidget.h \
