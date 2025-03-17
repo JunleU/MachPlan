@@ -6,11 +6,16 @@
 #include "machinewidget.h"
 #include "processwidget.h"
 
+#include "qdbop.h"
+
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
     , ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
+
+    
+    QDBOP::connect("localhost", "machplan", "root", "123456");
 
     ui->maintab->clear();
     DashboardWidget *dashboardWidget = new DashboardWidget();

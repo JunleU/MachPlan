@@ -6,7 +6,7 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>590</width>
+    <width>847</width>
     <height>397</height>
    </rect>
   </property>
@@ -18,12 +18,44 @@
     <widget class="QWidget" name="widget" native="true">
      <layout class="QHBoxLayout" name="horizontalLayout">
       <item>
-       <widget class="QLineEdit" name="info"/>
+       <widget class="QPushButton" name="addBtn">
+        <property name="text">
+         <string>添加</string>
+        </property>
+       </widget>
       </item>
       <item>
-       <widget class="QPushButton" name="pushButton_5">
+       <widget class="QPushButton" name="editBtn">
         <property name="text">
-         <string>查询</string>
+         <string>编辑</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="deleteBtn">
+        <property name="text">
+         <string>删除</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="printBtn">
+        <property name="text">
+         <string>导出</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="saveBtn">
+        <property name="text">
+         <string>保存</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="pushButton">
+        <property name="text">
+         <string>取消</string>
         </property>
        </widget>
       </item>
@@ -41,37 +73,51 @@
        </spacer>
       </item>
       <item>
-       <widget class="QPushButton" name="pushButton">
-        <property name="text">
-         <string>添加</string>
-        </property>
+       <widget class="QComboBox" name="attrs">
+        <item>
+         <property name="text">
+          <string>工单号</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>存货编号</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>存货全名</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>规格</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>型号</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>工艺</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>交货期限</string>
+         </property>
+        </item>
        </widget>
       </item>
       <item>
-       <widget class="QPushButton" name="pushButton_2">
-        <property name="text">
-         <string>编辑</string>
-        </property>
-       </widget>
+       <widget class="QLineEdit" name="info"/>
       </item>
       <item>
-       <widget class="QPushButton" name="pushButton_3">
+       <widget class="QPushButton" name="searchBtn">
         <property name="text">
-         <string>保存</string>
-        </property>
-       </widget>
-      </item>
-      <item>
-       <widget class="QPushButton" name="pushButton_4">
-        <property name="text">
-         <string>删除</string>
-        </property>
-       </widget>
-      </item>
-      <item>
-       <widget class="QPushButton" name="pushButton_6">
-        <property name="text">
-         <string>导出</string>
+         <string>查询</string>
         </property>
        </widget>
       </item>
@@ -83,6 +129,9 @@
      <property name="sortingEnabled">
       <bool>true</bool>
      </property>
+     <attribute name="horizontalHeaderStretchLastSection">
+      <bool>false</bool>
+     </attribute>
      <column>
       <property name="text">
        <string>工单号</string>
@@ -126,6 +175,11 @@
      <column>
       <property name="text">
        <string>交货期限</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>进度</string>
       </property>
      </column>
     </widget>
