@@ -58,9 +58,9 @@ struct Cell
     Cell() : mach(nullptr), num(0), time(0), locked(false) {}
     Cell(Machine* m, int n, double t, bool l = false) : mach(m), num(n), time(t), locked(l) {}
     Machine* mach;
-    int num;
-    double time;
-    bool locked;
+    int num; // 计划数量（对于非秒的时间单位，仅当开始单元和结束单元为非零值）
+    double time; // 加工时间（对于时间单位非秒的工序，表示剩余的时间单元，当值为1时，为结束单元）
+    bool locked; // 是否锁定（锁定后不允许自动修改）
 };
 
 

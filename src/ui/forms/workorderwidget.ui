@@ -53,7 +53,7 @@
        </widget>
       </item>
       <item>
-       <widget class="QPushButton" name="pushButton">
+       <widget class="QPushButton" name="cancelBtn">
         <property name="text">
          <string>取消</string>
         </property>
@@ -74,6 +74,39 @@
       </item>
       <item>
        <widget class="QComboBox" name="attrs">
+        <property name="styleSheet">
+         <string notr="true">QComboBox {
+    background-color: #ffffff;
+    border: 1px solid #d0d0d0;
+    border-radius: 4px;
+    padding: 4px;
+    min-width: 2em;
+}
+
+QComboBox:hover {
+    border: 1px solid #bbbbbb;
+}
+
+QComboBox:on {
+    border: 1px solid #0078d4;
+}
+
+QComboBox::drop-down {
+    subcontrol-origin: padding;
+    subcontrol-position: top right;
+    width: 20px;
+    border-left: none;
+}
+
+QListView::item {
+    padding: 4px; /* 设置每个项的内边距为4像素 */
+}
+
+QListView:focus
+{
+    outline: 0px;
+}</string>
+        </property>
         <item>
          <property name="text">
           <string>工单号</string>
@@ -126,6 +159,12 @@
    </item>
    <item>
     <widget class="QTableWidget" name="table_work">
+     <property name="dragEnabled">
+      <bool>false</bool>
+     </property>
+     <property name="dragDropMode">
+      <enum>QAbstractItemView::DragDropMode::NoDragDrop</enum>
+     </property>
      <property name="sortingEnabled">
       <bool>true</bool>
      </property>

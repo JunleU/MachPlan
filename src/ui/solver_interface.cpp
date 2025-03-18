@@ -142,7 +142,7 @@ int ModelManager::readProcessFromDB()
         process->process_name = p[0].toStdWString(); // 工艺名称
         
         // 获取工艺工序
-        QVector<QStringList> steps = QDBOP::getStepInfos("工序名称", "WHERE 工艺名称='" + 
+        QVector<QStringList> steps = QDBOP::getProcessInfos("工序名称", "WHERE 工艺名称='" + 
             QString::fromStdWString(process->process_name) + "' ORDER BY 工序次序");
         for (auto& s : steps) {
             for (auto& step : this->steps) {

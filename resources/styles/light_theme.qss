@@ -67,7 +67,7 @@ QPushButton {
     background-color: #0078d4;
     color: white;
     border: none;
-    padding: 8px 16px;
+    padding: 4px 12px;
     border-radius: 4px;
 }
 
@@ -99,7 +99,7 @@ QLineEdit, QTextEdit, QPlainTextEdit {
     background-color: #ffffff;
     border: 1px solid #d0d0d0;
     border-radius: 4px;
-    padding: 6px;
+    padding: 4px;
 }
 
 QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus {
@@ -107,12 +107,13 @@ QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus {
 }
 
 /* 下拉框样式 */
+
 QComboBox {
     background-color: #ffffff;
     border: 1px solid #d0d0d0;
     border-radius: 4px;
-    padding: 6px;
-    min-width: 6em;
+    padding: 4px;
+    min-width: 4em;
 }
 
 QComboBox:hover {
@@ -267,7 +268,7 @@ QListView::item:selected, QTreeView::item:selected, QTableView::item:selected {
 QHeaderView::section {
     background-color: #f0f0f0; /* 设置表头的背景颜色为浅灰色 */
     border: 1px solid #d0d0d0; /* 设置表头的边框为1像素的灰色实线 */
-    padding: 4px; /* 设置表头的内边距为4像素 */
+    padding: 2px; /* 设置表头的内边距为4像素 */
 }
 
 /* 分组框样式 */
