@@ -125,6 +125,8 @@ void WorkorderWidget::updateTable()
     // 隐藏保存、取消按钮
     ui->saveBtn->setVisible(false);
     ui->cancelBtn->setVisible(false);
+    
+    edit_info.clear();
 }
 
 void WorkorderWidget::on_addBtn_clicked()
@@ -149,6 +151,12 @@ void WorkorderWidget::on_addBtn_clicked()
     // 显示保存、取消按钮
     ui->saveBtn->setVisible(true);
     ui->cancelBtn->setVisible(true);
+
+    // 前五列插入空值
+    for (int i = 0; i < 5; i++) {
+        QTableWidgetItem *item = new QTableWidgetItem("");
+        ui->table_work->setItem(edit_row, i, item);
+    }
 
     // 第6列为工艺名称，设置为下拉框
     QComboBox *combo;

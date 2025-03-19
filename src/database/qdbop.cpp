@@ -1,4 +1,5 @@
 #include "qdbop.h"
+#include <QMessageBox>
 
 QSqlDatabase QDBOP::db;
 
@@ -159,6 +160,28 @@ QVector<QStringList> QDBOP::getPlanInfos(QString attr, QString cond)
 }
 
 
+int QDBOP::addMach(QString mach_id, QString mach_name, double rate, double max_load,
+                   QString rest, QString color_name, int special_attr)
+{
+    // 插入设备信息
+    QSqlQuery query(db);
+    query.prepare("INSERT INTO machines (设备编号,设备名称,稼动率,最大负荷,休息制度,标记颜色,特殊属性) "
+                  "VALUES (:mach_id,:mach_name,:rate,:max_load,:rest,:color_name,:special_attr)");
+    query.bindValue(":mach_id", mach_id);
+    query.bindValue(":mach_name", mach_name);
+    query.bindValue(":rate", rate);
+    query.bindValue(":max_load", max_load);
+    query.bindValue(":rest", rest);
+    query.bindValue(":color_name", color_name);
+    query.bindValue(":special_attr", special_attr);
+    if (!query.exec()) {
+        qDebug() << "Error: Failed to insert machine." << query.lastError();
+        return -1;
+    }
+    return 0;
+}
+
+
 int QDBOP::addWork(QStringList info, QVector<QStringList> step_times, QStringList progress)
 {
     // 检查合法性
@@ -181,14 +204,6 @@ int QDBOP::addWork(QStringList info, QVector<QStringList> step_times, QStringLis
 
     // 开始事务
     startTransaction();
-
-    // 工艺名称必须存在
-    int ext = isExist("process", "工艺名称", info[5]);
-    if (ext == 0) {
-        qDebug() << "Error: process name is not exist.";
-        rollback();
-        return -1;
-    }
 
     // 检查进度是否不超过计划数量，且依次递减
     int plan_num = info[6].toInt();
@@ -266,10 +281,156 @@ int QDBOP::addWork(QStringList info, QVector<QStringList> step_times, QStringLis
 }
 
 
+
+int QDBOP::updateMach(QString old_mach_id, QString mach_id, QString mach_name, double rate,
+                       double max_load, QString rest, QString color_name, int special_attr)
+{
+    QDBOP::startTransaction();
+        
+    QVector<QStringList> info;
+    QString attr = "稼动率,最大负荷,休息制度,特殊属性";
+    QString cond = QString("WHERE 设备编号='%1'").arg(old_mach_id);
+    info = QDBOP::select(attr, "machines", cond);
+    if (info.size() == 0) {
+        QMessageBox::warning(nullptr, "错误", "原设备已经不存在"); // 出现并发修改
+        QDBOP::rollback();
+        return -2;
+    }
+    // 检查四个属性是否有修改
+    bool is_changed = false;
+    if (info[0][0] != QString::number(rate)) {
+        is_changed = true;
+    }
+    if (info[0][1] != QString::number(max_load)) {
+        is_changed = true;
+    }
+    if (info[0][2] != rest) {
+        is_changed = true;
+    }
+    if (info[0][3] != QString::number(special_attr)) {
+        is_changed = true;
+    }
+
+    if (is_changed) {
+        bool ret1 = QDBOP::isMachInPlan(mach_id);
+        bool ret2 = QDBOP::isMachInLockedPlan(mach_id);
+        if (ret1 || ret2) {
+            QString msg = "当前设备重要参数发生变化，且存在以下引用关系：\n";
+            if (ret1) {
+                msg += "  - 某计划包含该设备\n";
+            }
+            if (ret2) {
+                msg += "  - 某锁定的计划包含该设备\n";
+            }
+            msg += "\n计划可能发生变化，";
+            if (ret2) {
+                msg += "请保证锁定的计划中数值合法，以免出现错误，\n";
+            }
+            msg += "\n是否继续修改？";
+            QMessageBox::StandardButton reply = 
+                QMessageBox::question(nullptr, "修改设备", msg, QMessageBox::Yes | QMessageBox::No);
+            if (reply == QMessageBox::No) {
+                QDBOP::rollback();
+                return -2; // 用户取消
+            }
+        }
+    }
+
+    // 更新设备信息
+    QSqlQuery query(db);
+    query.prepare("UPDATE machines SET 设备编号=:mach_id,设备名称=:mach_name,稼动率=:rate,"
+                  "最大负荷=:max_load,休息制度=:rest,标记颜色=:color_name,特殊属性=:special_attr "
+                  "WHERE 设备编号=:old_mach_id");
+    query.bindValue(":mach_id", mach_id);
+    query.bindValue(":mach_name", mach_name);
+    query.bindValue(":rate", rate);
+    query.bindValue(":max_load", max_load);
+    query.bindValue(":rest", rest);
+    query.bindValue(":color_name", color_name);
+    query.bindValue(":special_attr", special_attr);
+    query.bindValue(":old_mach_id", old_mach_id);
+    if (!query.exec()) {
+        qDebug() << "Error: Failed to update machine." << query.lastError();
+        QDBOP::rollback();
+        return -1;
+    }
+    // 提交事务
+    if (QDBOP::commit() == -1) {
+        qDebug() << "Error: Failed to commit transaction.";
+        return -1;
+    }
+    return 0;
+}
+
+
 bool QDBOP::isExist(QString table, QString attr, QString value)
 {
     // 检查主键是否存在
     QString sql = QString("SELECT COUNT(*) FROM %1 WHERE %2='%3'").arg(table).arg(attr).arg(value);
+    QSqlQuery query(db);
+    if (!query.exec(sql)) {
+        qDebug() << "Error: Failed to select." << query.lastError();
+        return false;
+    } else {
+        if (query.next()) {
+            if (query.value(0).toInt() > 0) {
+                return true;
+            } else {
+                return false;
+            }
+        } else {
+            return false;
+        }
+    }
+}
+
+
+bool QDBOP::isMachInStep(QString mach_id)
+{
+    // 检查设备是否在工序中
+    QString sql = QString("SELECT COUNT(*) FROM step_machs WHERE 设备编号='%1'").arg(mach_id);
+    QSqlQuery query(db);
+    if (!query.exec(sql)) {
+        qDebug() << "Error: Failed to select." << query.lastError();
+        return false;
+    } else {
+        if (query.next()) {
+            if (query.value(0).toInt() > 0) {
+                return true;
+            } else {
+                return false;
+            }
+        } else {
+            return false;
+        }
+    }
+}
+
+bool QDBOP::isMachInPlan(QString mach_id)
+{
+    // 检查设备是否在计划中
+    QString sql = QString("SELECT COUNT(*) FROM plans WHERE 设备编号='%1'").arg(mach_id);
+    QSqlQuery query(db);
+    if (!query.exec(sql)) {
+        qDebug() << "Error: Failed to select." << query.lastError();
+        return false;
+    } else {
+        if (query.next()) {
+            if (query.value(0).toInt() > 0) {
+                return true;
+            } else {
+                return false;
+            }
+        } else {
+            return false;
+        }
+    }
+}
+
+bool QDBOP::isMachInLockedPlan(QString mach_id)
+{
+    // 检查设备是否在锁定的计划中
+    QString sql = QString("SELECT COUNT(*) FROM plans WHERE 设备编号='%1' AND 是否锁定=1").arg(mach_id);
     QSqlQuery query(db);
     if (!query.exec(sql)) {
         qDebug() << "Error: Failed to select." << query.lastError();

@@ -14,6 +14,10 @@ INSERT INTO step_machs (工序名称, 设备编号) VALUES
 ('工序2', 'M002');
 
 -- 插入工艺信息
+INSERT INTO process_names (工艺名称, 备注) VALUES
+('工艺A', ''),
+('工艺B', '');
+
 INSERT INTO process (工艺名称, 工序次序, 工序名称) VALUES
 ('工艺A', 0, '工序1'),
 ('工艺A', 1, '工序2');

@@ -20,6 +20,7 @@ SOURCES += \
     src/ui/mainwindow.cpp \
 
 HEADERS += \
+    include/CheckMenu.h \
     include/dashboardwidget.h \
     include/mach_plan_conf.h \
     include/qdbop.h \

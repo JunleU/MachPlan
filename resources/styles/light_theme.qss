@@ -131,21 +131,23 @@ QComboBox::drop-down {
     border-left: none;
 }
 
-/* 复选框和单选按钮 */
-QCheckBox, QRadioButton {
-    spacing: 8px;
-}
-
-QCheckBox::indicator, QRadioButton::indicator {
-    width: 18px;
-    height: 18px;
-}
 
 QCheckBox::indicator:unchecked {
     border: 1px solid #d0d0d0;
     background-color: #ffffff;
     border-radius: 3px;
 }
+/* 复选框和单选按钮 *//*
+QCheckBox, QRadioButton {
+    spacing: 4px;
+}
+
+QCheckBox::indicator, QRadioButton::indicator {
+    width: 12px;
+    height: 12px;
+}
+
+
 
 QCheckBox::indicator:checked {
     border: 1px solid #0078d4;
@@ -163,7 +165,7 @@ QRadioButton::indicator:checked {
     border: 1px solid #0078d4;
     background-color: #0078d4;
     border-radius: 9px;
-}
+}*/
 
 /* 标签页 */
 /* QTabWidget Style */

@@ -66,10 +66,16 @@ public:
 
 public: // 插入操作
 
+    static int addMach(QString mach_id, QString mach_name, double rate, double max_load,
+                       QString rest, QString color_name, int special_attr);
+
     static int addWork(QStringList info, QVector<QStringList> step_times, QStringList order_progress);
 
 
 public: // 更新操作
+
+    static int updateMach(QString old_mach_id, QString mach_id, QString mach_name, double rate,
+                          double max_load, QString rest, QString color_name, int special_attr);
 
     static int updateWork(QString old_work_id, QString old_stock_id, QString old_process_name,
                           QStringList info, QVector<QStringList> step_times, QStringList order_progress);
@@ -78,6 +84,12 @@ public: // 更新操作
 public: // 检查操作
 
     static bool isExist(QString table, QString attr, QString value);
+
+    static bool isMachInStep(QString mach_id);
+
+    static bool isMachInPlan(QString mach_id);
+
+    static bool isMachInLockedPlan(QString mach_id);
 
 };
 
