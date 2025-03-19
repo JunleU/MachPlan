@@ -255,10 +255,10 @@ QListView, QTreeView, QTableView {
 QListView::item, QTreeView::item, QTableView::item {
     padding: 0px; /* 设置每个项的内边距为4像素 */
 }
-
+/*
 QListView::item:hover, QTreeView::item:hover, QTableView::item:hover {
-    background-color: #f5f5f5; /* 设置鼠标悬停时的背景颜色为浅灰色 */
-}
+    background-color: #f5f5f5; //设置鼠标悬停时的背景颜色为浅灰色
+}*/
 
 QListView::item:selected, QTreeView::item:selected, QTableView::item:selected {
     background-color: #e6f2ff; /* 设置选中项的背景颜色为浅蓝色 */
@@ -311,10 +311,12 @@ QProgressBar {
     background-color: #e0e0e0;
     border-radius: 3px;
     text-align: center;
+    padding: 1px;
+    height: 16px;
 }
 
 QProgressBar::chunk {
-    background-color: #00ddff;
+    background-color: #00ffd5;
     border-radius: 3px;
 }
 

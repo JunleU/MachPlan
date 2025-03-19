@@ -63,6 +63,22 @@ public:
     // 获取计划信息
     static QVector<QStringList> getPlanInfos(QString attr, QString cond);
 
+
+public: // 插入操作
+
+    static int addWork(QStringList info, QVector<QStringList> step_times, QStringList order_progress);
+
+
+public: // 更新操作
+
+    static int updateWork(QString old_work_id, QString old_stock_id, QString old_process_name,
+                          QStringList info, QVector<QStringList> step_times, QStringList order_progress);
+
+
+public: // 检查操作
+
+    static bool isExist(QString table, QString attr, QString value);
+
 };
 
 

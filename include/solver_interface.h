@@ -34,17 +34,20 @@ public:
     DSI() = default;
 
     // 从数据库读取所有数据（只读锁定的计划）
-    static void readFromDB(QString start_time);
+    static int readFromDB(QString start_time);
 
     // 求解
-    static void solve();
+    static int solve();
 
     // 将计划写入数据库（包括锁定和未锁定的计划）
-    static void writeToDB();
+    static int writeToDB();
+
+    // 获取模型管理器
+    ModelManager* getModelManager() { return _model_manager; }
 
 private:
-    static ModelManager* model_manager;
-    static GreedySolver* solver;
+    static ModelManager* _model_manager;
+    static GreedySolver* _solver;
 };
 
 

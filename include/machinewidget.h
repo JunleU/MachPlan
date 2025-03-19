@@ -17,6 +17,12 @@ public:
 
 private:
     Ui::MachineWidget *ui;
+
+    int edit_row;
+    QStringList edit_info;
+
+
+    void updateTable();
 };
 
 #endif // MACHINEWIDGET_H

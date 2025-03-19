@@ -2,11 +2,13 @@
 #include "ui_workorderwidget.h"
 
 #include "QDBOP.h"
+#include "mach_plan_conf.h"
 #include <QVector>
 #include <QStringList>
 #include <QProgressBar>
 #include <QSpinBox>
 #include <QDateEdit>
+#include <QMessageBox>
 
 WorkorderWidget::WorkorderWidget(QWidget *parent)
     : QWidget(parent)
@@ -29,9 +31,6 @@ void WorkorderWidget::updateTable()
     ui->table_work->setRowCount(0);
 
     // 添加数据
-    // 1. 查询数据
-    // 2. 添加数据
-    // 3. 更新表格
     QDBOP::startTransaction();
     QVector<QStringList> info;
     info = QDBOP::getWorkInfos("工单号,存货编号,存货全名,规格,型号,工艺名称,计划数量,交货期限", "ORDER BY 工单号 DESC");
@@ -86,13 +85,13 @@ void WorkorderWidget::updateTable()
         
         QWidget *widget = new QWidget();
         QVBoxLayout *layout = new QVBoxLayout();
-        layout->setContentsMargins(0, 3, 0, 3);
-        layout->setSpacing(3);
+        layout->setContentsMargins(0, 2, 0, 2);
+        layout->setSpacing(2);
         widget->setLayout(layout);
         QProgressBar *tolprog = new QProgressBar();
         tolprog->setRange(0, 100);
         tolprog->setValue(progress);
-        tolprog->setFormat("总进度: " + QString::number(progress, 'f', 1) + "%");
+        tolprog->setFormat("总体: " + QString::number(progress, 'f', 1) + "%");
         layout->addWidget(tolprog);
 
         // 每个工序的进度条
@@ -122,6 +121,7 @@ void WorkorderWidget::updateTable()
     ui->addBtn->setEnabled(true);
     ui->editBtn->setEnabled(true);
     ui->deleteBtn->setEnabled(true);
+    ui->printBtn->setEnabled(true);
     // 隐藏保存、取消按钮
     ui->saveBtn->setVisible(false);
     ui->cancelBtn->setVisible(false);
@@ -144,6 +144,7 @@ void WorkorderWidget::on_addBtn_clicked()
     ui->addBtn->setEnabled(false);
     ui->editBtn->setEnabled(false);
     ui->deleteBtn->setEnabled(false);
+    ui->printBtn->setEnabled(false);
 
     // 显示保存、取消按钮
     ui->saveBtn->setVisible(true);
@@ -164,13 +165,11 @@ void WorkorderWidget::on_addBtn_clicked()
     ui->table_work->setCellWidget(edit_row, 5, combo);
 
     // 第7列为工序时间
-    QWidget *widget = new QWidget(ui->table_work);
-    ui->table_work->setCellWidget(edit_row, 6, widget);
 
     // 第8列为计划数量，设置为SpinBox
     QSpinBox *spinbox = new QSpinBox(ui->table_work);
     spinbox->setMinimum(0);
-    spinbox->setMaximum(1000000);
+    spinbox->setMaximum(MAX_PLAN_NUM);
     ui->table_work->setCellWidget(edit_row, 7, spinbox);
 
     // 第9列为交货期限，设置为日期选择器
@@ -180,23 +179,17 @@ void WorkorderWidget::on_addBtn_clicked()
     dateedit->setMinimumDate(QDate::currentDate());
     dateedit->setMaximumDate(QDate::currentDate().addYears(3));
     ui->table_work->setCellWidget(edit_row, 8, dateedit);
-
     
     // 第10列为进度，设置为spinbox
     // 获取工序
-    ui->table_work->setCellWidget(edit_row, 9, widget);
-
-    // 获取工序
     QVector<QStringList> steps = QDBOP::getProcessInfos("工序名称", 
         "WHERE 工艺名称='" + combo->currentText() + "' ORDER BY 工序次序");
-    // 第10列的SpinBox
-    ui->table_work->removeCellWidget(edit_row, 9);
     QVBoxLayout *layout = new QVBoxLayout();
     for (int i = 0; i < steps.size(); i++) {
         QSpinBox *spinbox = new QSpinBox(ui->table_work);
         spinbox->setMinimum(0);
         // 最大值为计划数量
-        spinbox->setMaximum(1000000);
+        spinbox->setMaximum(MAX_PLAN_NUM);
         spinbox->setPrefix(QString::number(i+1) + "-" + steps[i][0] + ": ");
         layout->addWidget(spinbox);
     }
@@ -206,21 +199,20 @@ void WorkorderWidget::on_addBtn_clicked()
     widget3->setLayout(layout);
     ui->table_work->setCellWidget(edit_row, 9, widget3);
     // 去除重复的工序
-        for (int i = 0; i < steps.size(); i++) {
-            for (int j = i + 1; j < steps.size(); j++) {
-                if (steps[i][0] == steps[j][0]) {
-                    steps.removeAt(j);
-                    j--;
-                }
+    for (int i = 0; i < steps.size(); i++) {
+        for (int j = i + 1; j < steps.size(); j++) {
+            if (steps[i][0] == steps[j][0]) {
+                steps.removeAt(j);
+                j--;
             }
         }
-    // 更新第7列的SpinBox个数
-    ui->table_work->removeCellWidget(edit_row, 6);
+    }
+    // 第7列的SpinBox
     QVBoxLayout *layout2 = new QVBoxLayout();
     for (int i = 0; i < steps.size(); i++) {
         QSpinBox *spinbox = new QSpinBox(ui->table_work);
         spinbox->setMinimum(0);
-        spinbox->setMaximum(100000);
+        spinbox->setMaximum(MAX_STEP_TIME);
         spinbox->setPrefix(steps[i][0] + ": ");
         layout2->addWidget(spinbox);
     }
@@ -242,7 +234,7 @@ void WorkorderWidget::on_addBtn_clicked()
             QSpinBox *spinbox = new QSpinBox(ui->table_work);
             spinbox->setMinimum(0);
             // 最大值为计划数量
-            spinbox->setMaximum(1000000);
+            spinbox->setMaximum(MAX_PLAN_NUM);
             spinbox->setPrefix(QString::number(i+1) + "-" + steps[i][0] + ": ");
             layout->addWidget(spinbox);
         }
@@ -266,7 +258,7 @@ void WorkorderWidget::on_addBtn_clicked()
         for (int i = 0; i < steps.size(); i++) {
             QSpinBox *spinbox = new QSpinBox(ui->table_work);
             spinbox->setMinimum(0);
-            spinbox->setMaximum(100000);
+            spinbox->setMaximum(MAX_STEP_TIME);
             spinbox->setPrefix(steps[i][0] + ": ");
             layout2->addWidget(spinbox);
         }
@@ -278,7 +270,6 @@ void WorkorderWidget::on_addBtn_clicked()
         // 设置行高适应
         ui->table_work->resizeRowToContents(edit_row);
     });
-
 
     // 设置行高适应
     ui->table_work->resizeRowToContents(edit_row);
@@ -307,6 +298,7 @@ void WorkorderWidget::on_editBtn_clicked()
     ui->addBtn->setEnabled(false);
     ui->editBtn->setEnabled(false);
     ui->deleteBtn->setEnabled(false);
+    ui->printBtn->setEnabled(false);
 
     // 显示保存、取消按钮
     ui->saveBtn->setVisible(true);
@@ -355,7 +347,7 @@ void WorkorderWidget::on_editBtn_clicked()
     for (int i = 0; i < step_times.size(); i++) {
         QSpinBox *spinbox = new QSpinBox();
         spinbox->setMinimum(0); 
-        spinbox->setMaximum(100000);
+        spinbox->setMaximum(MAX_STEP_TIME);
         spinbox->setValue(step_times[i][1].toInt());
         spinbox->setPrefix(step_times[i][0] + ": ");
         layout->addWidget(spinbox);
@@ -369,7 +361,7 @@ void WorkorderWidget::on_editBtn_clicked()
     // 第8列为计划数量，设置为SpinBox
     QSpinBox *spinbox = new QSpinBox(ui->table_work);
     spinbox->setMinimum(0);
-    spinbox->setMaximum(1000000);
+    spinbox->setMaximum(MAX_PLAN_NUM);
     spinbox->setValue(ui->table_work->item(edit_row, 7)->text().toInt());
     ui->table_work->setCellWidget(edit_row, 7, spinbox);
 
@@ -396,7 +388,7 @@ void WorkorderWidget::on_editBtn_clicked()
     for (int i = 0; i < order_progress.size(); i++) {
         QSpinBox *spinbox = new QSpinBox(ui->table_work);
         spinbox->setMinimum(0);
-        spinbox->setMaximum(1000000);
+        spinbox->setMaximum(MAX_PLAN_NUM);
         spinbox->setValue(order_progress[i][2].toInt());
         spinbox->setPrefix(QString::number(order_progress[i][0].toInt()+1) + "-" + order_progress[i][1] + ": ");
         layout->addWidget(spinbox);
@@ -420,7 +412,7 @@ void WorkorderWidget::on_editBtn_clicked()
             QSpinBox *spinbox = new QSpinBox(ui->table_work);
             spinbox->setMinimum(0);
             // 最大值为计划数量
-            spinbox->setMaximum(1000000);
+            spinbox->setMaximum(MAX_PLAN_NUM);
             spinbox->setPrefix(QString::number(i+1) + "-" + steps[i][0] + ": ");
             layout->addWidget(spinbox);
         }
@@ -444,7 +436,7 @@ void WorkorderWidget::on_editBtn_clicked()
         for (int i = 0; i < steps.size(); i++) {
             QSpinBox *spinbox = new QSpinBox(ui->table_work);
             spinbox->setMinimum(0);
-            spinbox->setMaximum(100000);
+            spinbox->setMaximum(MAX_STEP_TIME);
             spinbox->setPrefix(steps[i][0] + ": ");
             layout2->addWidget(spinbox);
         }
@@ -471,7 +463,9 @@ void WorkorderWidget::on_saveBtn_clicked()
     if (edit_row < 0) {
         return;
     }
+    
     // 获取当前行数据
+    // 工单号-存货编号-存货全名-规格-型号-工艺名称-计划数量-交货期限
     QStringList info;
     for (int i = 0; i < 5; i++) {
         QTableWidgetItem *item = ui->table_work->item(edit_row, i);
@@ -484,7 +478,8 @@ void WorkorderWidget::on_saveBtn_clicked()
     if (combo) {
         info.append(combo->currentText());
     }
-    QStringList step_times;
+
+    QVector<QStringList> step_times;
     // 获取工序时间
     QWidget *widget = ui->table_work->cellWidget(edit_row, 6);
     QVBoxLayout *layout = qobject_cast<QVBoxLayout*>(widget->layout());
@@ -492,10 +487,17 @@ void WorkorderWidget::on_saveBtn_clicked()
         for (int i = 0; i < layout->count(); i++) {
             QSpinBox *spinbox = qobject_cast<QSpinBox*>(layout->itemAt(i)->widget());
             if (spinbox) {
-                step_times.append(QString::number(spinbox->value()));
+                // 获取工序名称
+                QString step_name = spinbox->prefix();
+                // 去掉": "
+                step_name = step_name.left(step_name.length() - 2);
+                // 获取工序时间
+                QString step_time = QString::number(spinbox->value());
+                step_times.append(QStringList() << step_name << step_time);
             }
         }
     }
+
     // 获取计划数量
     QSpinBox *spinbox = qobject_cast<QSpinBox*>(ui->table_work->cellWidget(edit_row, 7));
     if (spinbox) {
@@ -506,6 +508,7 @@ void WorkorderWidget::on_saveBtn_clicked()
     if (dateedit) {
         info.append(dateedit->date().toString("yyyy-MM-dd"));
     }
+    
     // 获取进度
     QStringList progress;
     QWidget *widget2 = ui->table_work->cellWidget(edit_row, 9);
@@ -518,14 +521,26 @@ void WorkorderWidget::on_saveBtn_clicked()
             }
         }
     }
+
     // 获取工单号、存货编号、工艺名称
     QString work_id = info[0];
     QString stock_id = info[1];
     QString process_name = info[5];
 
+    int ret = 0;
+    if (edit_flag == 2) { // 添加
+        ret = QDBOP::addWork(info, step_times, progress);
+    } else {
+        // 更新工单信息
+        //ret = QDBOP::updateWork(edit_info[0], edit_info[1], edit_info[2], info, step_times, progress);
+    }
+    if (ret < 0) {
+        // 提交失败
+        QMessageBox::warning(this, "错误", "保存失败，请检查数据合法性");
+        return;
+    }
 
     updateTable();
-
 }
 
 

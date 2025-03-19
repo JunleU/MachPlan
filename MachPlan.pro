@@ -21,6 +21,7 @@ SOURCES += \
 
 HEADERS += \
     include/dashboardwidget.h \
+    include/mach_plan_conf.h \
     include/qdbop.h \
     include/mainwindow.h \
     include/planwidget.h \

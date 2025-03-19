@@ -2,8 +2,8 @@
 #include "qdbop.h"
 #include <QDate>
 
-ModelManager* DSI::model_manager = nullptr;
-GreedySolver* DSI::solver = nullptr;
+ModelManager* DSI::_model_manager = nullptr;
+GreedySolver* DSI::_solver = nullptr;
 
 ModelManager::~ModelManager()
 {
@@ -261,51 +261,75 @@ int ModelManager::readOrderAndPlanFromDB(QString start_time)
 }
 
 
-void DSI::readFromDB(QString start_time)
+int DSI::readFromDB(QString start_time)
 {
-    if (model_manager == nullptr) {
-        model_manager = new ModelManager();
+    if (_model_manager == nullptr) {
+        _model_manager = new ModelManager();
     }
-    if (solver == nullptr) {
-        solver = new GreedySolver();
+    if (_solver == nullptr) {
+        _solver = new GreedySolver();
     }
 
+    int ret = 0;
     // 读取一系列数据库数据, 开启事务, 保证数据一致性
-    QDBOP::startTransaction();
+    ret = QDBOP::startTransaction();
+    if (ret != 0) {
+        return ret;
+    }
     
-    model_manager->readMachFromDB();
-    model_manager->readStepFromDB();
-    model_manager->readProcessFromDB();
-    model_manager->readOrderAndPlanFromDB(start_time);
+    ret = _model_manager->readMachFromDB();
+    if (ret != 0) {
+        QDBOP::rollback();
+        return ret;
+    }
+    ret = _model_manager->readStepFromDB();
+    if (ret != 0) {
+        QDBOP::rollback();
+        return ret;
+    }
+    ret = _model_manager->readProcessFromDB();
+    if (ret != 0) {
+        QDBOP::rollback();
+        return ret;
+    }
+    ret = _model_manager->readOrderAndPlanFromDB(start_time);
+    if (ret != 0) {
+        QDBOP::rollback();
+        return ret;
+    }
 
-    QDBOP::commit();
+    ret = QDBOP::commit();
+    if (ret != 0) {
+        return ret;
+    }
 
-    solver->init(model_manager->machines, model_manager->steps, 
-        model_manager->processes, model_manager->orders);
+    _solver->init(_model_manager->machines, _model_manager->steps, 
+        _model_manager->processes, _model_manager->orders);
 }
 
 
-void DSI::solve()
+int DSI::solve()
 {
-    if (solver == nullptr) {
-        return;
+    if (_solver == nullptr) {
+        return -1;
     }
-    solver->solve();
+    _solver->solve();
+    return 0;
 }
 
 
-void DSI::writeToDB()
+int DSI::writeToDB()
 {
-    if (model_manager == nullptr) {
-        return;
+    if (_model_manager == nullptr) {
+        return -1;
     }
-    if (model_manager->orders.size() == 0) {
-        return;
+    if (_model_manager->orders.size() == 0) {
+        return -1;
     }
 
     int res = QDBOP::startTransaction();
     if (res != 0) {
-        return;
+        return res;
     }
 
     // 先删除所有计划
@@ -313,14 +337,14 @@ void DSI::writeToDB()
     res = QDBOP::exec("DELETE FROM plans");
     if (res != 0) {
         QDBOP::rollback();
-        return;
+        return res;
     }
 
-    QString start_time = QString::fromStdString(solver->getStartTime());
+    QString start_time = QString::fromStdString(_solver->getStartTime());
     QDate sdate = QDate::fromString(start_time.left(10), "yyyy-MM-dd");
 
     // 写入计划, 包括锁定计划和未锁定计划
-    for (auto& order : model_manager->orders) {
+    for (auto& order : _model_manager->orders) {
         for (size_t i = 0; i < order->plans.size(); ++i) {
             for (size_t j = 0; j < order->plans[i].cells.size(); ++j) {
                 for (auto& cell : order->plans[i].cells[j]) {
@@ -340,7 +364,7 @@ void DSI::writeToDB()
                     res = QDBOP::exec(sql);
                     if (res != 0) {
                         QDBOP::rollback();
-                        return;
+                        return res;
                     }
                 }
             }
@@ -349,6 +373,7 @@ void DSI::writeToDB()
 
     res = QDBOP::commit();
     if (res != 0) {
-        return;
+        return res;
     }
+    return 0;
 }
