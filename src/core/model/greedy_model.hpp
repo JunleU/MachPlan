@@ -48,7 +48,7 @@ struct Process
     // 工艺名称
     std::wstring process_name;
     // 工序
-    std::vector<Step*> steps;
+    std::vector<std::vector<Step*>> steps;
 };
 
 
@@ -67,13 +67,38 @@ struct Cell
 // 单位时间内的生产计划（一般为半天）
 struct Period
 {
-    Period(int step_num) 
+    Period(Process *p) 
     {
-        cells.resize(step_num);
+        cells.resize(p->steps.size());
+        for (int i = 0; i < p->steps.size(); ++i) {
+            cells[i].resize(p->steps[i].size());
+        }
     }
 
-    std::vector<std::vector<Cell> > cells;
+    // 第一层是时间单元、第二层是工序，第三层是设备，顺序与工单中step_args对应
+    std::vector<std::vector<std::vector<Cell> > > cells;
 };
+
+
+struct StepArg
+{
+    Step *step; // 工序
+    int alloc_num; // 分配数量
+    int time; // 工序时间
+    int progress; // 工序进度
+
+    // 计算过程参数
+    int locked_num; // 锁定数量
+
+    bool operator<(const StepAlloc& other) const
+    {
+        return step->time_unit < other.step->time_unit || 
+                (step->time_unit == other.step->time_unit && step->inCond < other.step->inCond) ||
+                (step->time_unit == other.step->time_unit && step->inCond == other.step->inCond  
+                    && alloc_num < other.alloc_num)
+    }
+}
+
 
 // 工单信息
 struct Order
@@ -85,16 +110,13 @@ struct Order
     
     // 工艺
     Process* process;
+    // 工序分配数量
+    std::vector<std::vector<StepArg*>> step_args; 
 
     // 交货日期
     std::string deadline;
     // 计划数量
     int plan_num;
-
-    // 工序时间 按工序次序排列 可能有重复
-    std::vector<int> process_time;
-    // 当前进度
-    std::vector<int> progress; 
 
     // 计划
     std::vector<Period> plan;

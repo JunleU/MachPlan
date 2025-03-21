@@ -26,6 +26,9 @@ public:
     std::string getStartTime() { return _start_time; }
 
 private:
+    // 遍历锁定cell
+    void travLockCell()
+
     std::string _start_time;
 
     // 设备信息
@@ -59,65 +62,74 @@ void GreedySolver::init(std::string start_time, std::vector<Machine*> machs, std
                     || (a->deadline == b->deadline && a->order_id == b->order_id && a->stock_id == b->stock_id 
                         && a->process->process_name < b->process->process_name);
             });
+        for (Order * order : _sorted_orders) {
+            // 对工序排序
+            for (int i = 0; i < order->step_args.size(); ++i) {
+                std::sort(order->step_args[i].begin(), order->step_args[i].end(), 
+                    [](StepArg* a, StepArg* b) { return *a < *b; });
+            }   
+        }
     }
 }
 
-void GreedySolver::solve()
+
+// 遍历锁定cell
+void GreedySolver::travLockCell()
 {
-    // 已经锁定的各工序完成数量（未来将要完成）
-    std::vector<std::vector<int> > completing;
-    // 初始化
-    completing.resize(_sorted_orders.size());
-    for (int i = 0; i < _sorted_orders.size(); ++i) {
-        completing[i].resize(_sorted_orders[i]->process->steps.size(), 0);
-    }
+    // 已经锁定的各工序完成数量直接存到step_args中
     // 先遍历一遍已经锁定的任务
-    for (int i = 0; i < _sorted_orders.size(); ++i) {
-        for (int j = 0; j < _sorted_orders[i]->plan.size(); ++j) {
-            for (int k = 0; k < _sorted_orders[i]->plan[j].cells.size(); ++k) {
-                for (int l = 0; l < _sorted_orders[i]->plan[j].cells[k].size(); ++l) {
-                    if (_sorted_orders[i]->plan[j].cells[k][l].locked) {
-                        // 如果工序时间单位不是秒
-                        if (_sorted_orders[i]->process->steps[k]->time_unit != 0) {
-                            // 只计算结束单元的数量
-                            if (_sorted_orders[i]->plan[j].cells[k][l].time == 1) {
-                                int lnum = _sorted_orders[i]->plan[j].cells[k][l].num;
-                                completing[i][k] += lnum;
+    for (Order *order : _sorted_orders) {
+        for (Period *period : order->plan) {
+            for (int i = 0; i < period->cells.size(); ++i) {
+                for (int j = 0; j < period->cells[i].size(); ++j) {
+                    for (int k = 0; k < period->cells[i][j].size(); ++k) {
+                        if (period->cells[i][j][k].locked) {
+                            // 如果工序时间单位不是秒
+                            if (order->process->steps[i]->time_unit != 0) {
+                                // 只计算结束单元的数量
+                                if (period->cells[i][j][k].time == 1) {
+                                    int lnum = period->cells[i][j][k].num;
+                                    order->step_args[i][j]->locked_num += lnum;
+                                }
+                                continue;
                             }
-                            continue;
+                            int lnum = period->cells[i][j][k].num;
+                            order->step_args[i][j]->locked_num += lnum;
+                            // 如果mach是不计算负荷的设备，直接跳过
+                            if (period->cells[i][j][k].mach->no_load) { // 实际上和时间单位绑定
+                                continue;
+                            }
+                            // 计算设备负荷
+                            int ptime = order->process_time[i];
+                            double urate = period->cells[i][j][k].mach->urate;
+                            // 转换为小时
+                            double load = lnum*ptime/3600.0/urate;
+                            // 更新这一时间段的设备负荷
+                            if (period->cells[i][j][k].mach->load.size() <= j) {
+                                period->cells[i][j][k].mach->load.resize(j+1, 0);
+                            }
+                            period->cells[i][j][k].mach->load[j] += load;
+                            // 更新计划时间
+                            period->cells[i][j][k].time = load;
+
+                        } else {
+                            // 删除未锁定项目
+                            period->cells[i][j].erase(period->cells[i][j].begin() + k);
+                            k--;
                         }
-                        int lnum = _sorted_orders[i]->plan[j].cells[k][l].num;
-                        completing[i][k] += lnum;
-                        // 如果machs[k][l]是不计算负荷的设备，直接跳过
-                        if (_machs[k]->no_load) { // 实际上和时间单位绑定
-                            continue;
-                        }
-                        // 计算设备负荷
-                        int ptime = _sorted_orders[i]->process_time[k];
-                        double urate = _sorted_orders[i]->plan[j].cells[k][l].mach->urate;
-                        // 转换为小时
-                        double load = lnum*ptime/3600.0/urate;
-                        // 更新这一时间段的设备负荷
-                        if (_sorted_orders[i]->plan[j].cells[k][l].mach->load.size() <= j) {
-                            _sorted_orders[i]->plan[j].cells[k][l].mach->load.resize(j+1, 0);
-                        }
-                        _sorted_orders[i]->plan[j].cells[k][l].mach->load[j] += load;
-                        // 更新计划时间
-                        _sorted_orders[i]->plan[j].cells[k][l].time = load;
-                    } else {
-                        // 删除未锁定项目
-                        _sorted_orders[i]->plan[j].cells[k].erase(
-                            _sorted_orders[i]->plan[j].cells[k].begin() + l);
-                        l--;
                     }
                 }
             }
         }
     }
+}
 
-    // 计算 _start_time 是星期几
-    // 0-6 代表周日到周六
-    // _start_time 格式为 "2021-01-01"
+
+void GreedySolver::solve()
+{
+    travLockCell(); // 遍历锁定cell
+
+    // 计算 _start_time 是星期几 0-6 代表周日到周六
     int week_offset = calculateDayOfWeek(_start_time);
 
     // 开始贪心算法

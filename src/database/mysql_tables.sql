@@ -48,7 +48,7 @@ CREATE TABLE process (
     工艺名称 VARCHAR(255),
     工序次序 INT,
     工序名称 VARCHAR(255),
-    PRIMARY KEY (工艺名称, 工序次序),
+    PRIMARY KEY (工艺名称, 工序次序, 工序名称),
     FOREIGN KEY (工艺名称) REFERENCES process_names(工艺名称) ON DELETE CASCADE ON UPDATE CASCADE,
     FOREIGN KEY (工序名称) REFERENCES steps(工序名称) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -69,15 +69,18 @@ CREATE TABLE works (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- 工单完成情况
+-- 单位为秒的工序完成数量为产品件数
+-- 单位非秒的工序完成数量为度过的时间单元数
 CREATE TABLE work_finished (
     工单号 VARCHAR(255),
     存货编号 VARCHAR(255),
     工艺名称 VARCHAR(255),
     工序次序 INT,
+    工序名称 VARCHAR(255),
     完成数量 INT,
-    PRIMARY KEY (工单号, 存货编号, 工艺名称, 工序次序),
+    PRIMARY KEY (工单号, 存货编号, 工艺名称, 工序次序, 工序名称),
     FOREIGN KEY (工单号, 存货编号, 工艺名称) REFERENCES works(工单号, 存货编号, 工艺名称) ON DELETE CASCADE ON UPDATE CASCADE,
-    FOREIGN KEY (工艺名称, 工序次序) REFERENCES process(工艺名称, 工序次序) ON DELETE CASCADE ON UPDATE CASCADE
+    FOREIGN KEY (工艺名称, 工序次序, 工序名称) REFERENCES process(工艺名称, 工序次序, 工序名称) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 
@@ -91,6 +94,19 @@ CREATE TABLE step_time (
     PRIMARY KEY (工单号, 存货编号, 工艺名称(50), 工序名称(50)),
     FOREIGN KEY (工单号, 存货编号, 工艺名称) REFERENCES works(工单号, 存货编号, 工艺名称) ON DELETE CASCADE ON UPDATE CASCADE,
     FOREIGN KEY (工序名称) REFERENCES steps(工序名称) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 分配数量
+CREATE TABLE step_assign (
+    工单号 VARCHAR(255),
+    存货编号 VARCHAR(255),
+    工艺名称 VARCHAR(255),
+    工序次序 INT,
+    工序名称 VARCHAR(255),
+    分配数量 INT,
+    PRIMARY KEY (工单号, 存货编号, 工艺名称, 工序次序, 工序名称),
+    FOREIGN KEY (工单号, 存货编号, 工艺名称) REFERENCES works(工单号, 存货编号, 工艺名称) ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (工艺名称, 工序次序, 工序名称) REFERENCES process(工艺名称, 工序次序, 工序名称) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- 计划 可能出现多设备
@@ -108,7 +124,8 @@ CREATE TABLE plans (
     是否锁定 INT,
     PRIMARY KEY (时间(50), 工单号, 存货编号, 工艺名称(50), 工序次序, 设备编号(50)),
     FOREIGN KEY (工单号, 存货编号, 工艺名称) REFERENCES works(工单号, 存货编号, 工艺名称) ON DELETE CASCADE ON UPDATE CASCADE,
-    FOREIGN KEY (工序名称, 设备编号) REFERENCES step_machs(工序名称, 设备编号) ON DELETE CASCADE ON UPDATE CASCADE
+    FOREIGN KEY (工序名称, 设备编号) REFERENCES step_machs(工序名称, 设备编号) ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (工艺名称, 工序次序, 工序名称) REFERENCES process(工艺名称, 工序次序, 工序名称) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- 完成情况 暂不设置外键约束，仅作为记录
