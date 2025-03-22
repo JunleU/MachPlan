@@ -133,218 +133,207 @@ void GreedySolver::solve()
     int week_offset = calculateDayOfWeek(_start_time);
 
     // 开始贪心算法
-    for (int i = 0; i < _sorted_orders.size(); ++i) {
-        Order* order = _sorted_orders[i];
-        std::vector<int> locked_nums = completing[i];
-        int progress_size = order->progress.size();
-        
-        // 每工序待加工（能够加工）的数量, 具有时间属性
-        std::vector<int> remain_nums(progress_size + 1, 0);
-        remain_nums[0] = order->plan_num;
-        for (int j = 0; j < progress_size; ++j) {
-            remain_nums[j] -= order->progress[j];
-            remain_nums[j+1] = order->progress[j];
+    for (Order * order : _sorted_orders) {
+        // 计算待加工数量
+        int total_num = order->plan_num; // 总数量
+        for (int i = 0; i < order->step_args.size(); ++i) {
+            // 先遍历一遍progress
+            for (int j = 0; j < order->step_args[i].size(); ++j) {
+                StepArg *step_arg = order->step_args[i][j];
+                step_arg->remain_num = step_arg->progress;
+                total_num -= step_arg->remain_num;
+            }
+            for (int j = 0; total_num && j < order->step_args[i].size(); ++j) {
+                StepArg *step_arg = order->step_args[i][j];
+                step_arg->remain_num += min(step_arg->alloc_num - step_arg->remain_num, total_num);
+                total_num -= step_arg->remain_num;
+            }
+            // total_num 此时一定为0
+            for (int j = 0; j < order->step_args[i].size(); ++j) {
+                StepArg *step_arg = order->step_args[i][j];
+                step_arg->remain_num -= step_arg->progress;
+                total_num += step_arg->progress;
+            }
         }
 
         int per = 0; // 时间计数 period
-        while (remain_nums[progress_size] < order->plan_num) {
-            if (per >= order->plan.size()) {
-                order->plan.resize(per+1, Period(progress_size));
+        while (true) {
+            if (per >= order->plan.size()) { // 扩容
+                order->plan.resize(per+1, Period(order->process));
             }
 
-            bool day_unit = false;
-            // 
-            std::vector<int> temp_num(progress_size + 1, 0); // 用于存储
-            for (int step_idx = 0; step_idx < order->process->steps.size(); ++step_idx) {
-                Step* step = order->process->steps[step_idx];
+            for (int i = 0; i < order->step_args.size(); ++i) {
+                for (int j = 0; j < order->step_args[i].size(); ++j) {
+                    StepArg *step_arg = order->step_args[i][j];
+                    Step *step = step_arg->step;
 
-                // 先处理已经锁定的工序
-                bool have_locked = false;
-                for (Cell c : order->plan[per].cells[step_idx]) {
-                    have_locked = true;
-                    if (c.num == 0) { // 锁定数量为0，跳过
-                        continue;
+                    bool skip = false; // 是否跳过
+                    // 先处理锁定或提前设置的工序
+                    for (Cell & cell : order->plan[per].cells[i][j]) {
+                        skip = true; // 锁定或提前设置的工序
+                        if (cell.num == 0) continue; // 计划数量为0，跳过
+
+                        if (step->time_unit != 0) {
+                            // 如果时间单位不是秒，直接跳过
+                            if (cell.time == 1) { // 结束单元
+                                step_arg->locked_num -= cell.num;
+                            }
+                        } else {
+                            step_arg->locked_num -= cell.num; // 更新锁定数量
+                        }
                     }
+                    if (skip) continue; // 跳过锁定或提前设置的工序
+
+                    int can_num = step_arg->remain_num - step_arg->locked_num; // 可加工数量
+                    if (can_num <= 0) continue; // 可加工数量为0，跳过
 
                     if (step->time_unit != 0) {
-                        if (c.time != 1) { // 非结束单元，跳过
+                        // 如果时间单位为天，只在白班开始
+                        if (step->time_unit == 2 && per % 2 == 1) {
+                            continue; // 跳过夜班
+                        }
+                        // 这里判断remain_num而不是can_num
+                        if (step_arg->remain_num != step_arg->alloc_num - step_arg->progress) {
+                            // 未达成流转条件，跳过
                             continue;
                         }
-                        // TODO: 应在外部检查合法性: 
-                        // 单位非秒时，lnum=plan_num，且只有一个设备，且该peroid只有一个工序，
-                        // 且remian_nums[step_idx]=plan_num, remain_nums[step_idx+1]=0
-                        day_unit = true;
-                        
-                        //remain_nums[step_idx] -= c.num;
-                        //remain_nums[step_idx+1] += c.num;
-                        
-                        // 只在结束单元时减少锁定数量
-                        locked_nums[step_idx] -= c.num; // 在此减少锁定的数量
-                        //per += order->process_time[step_idx] * step->time_unit; // 1为半天，2为天，正好对应
-                    } else {
-                        locked_nums[step_idx] -= c.num; // 在此减少锁定的数量
-                    }
-                }
-                //if (day_unit) { // 同cell有非秒工序，则只有此工序
-                    // break;
-                //}
-                if (have_locked) {
-                    continue;
-                }
 
-                // 可以加工的数量
-                // int can_num = remain_nums[step_idx] - locked_nums[step_idx];
-
-                int can_num = remain_nums[step_idx] - locked_nums[step_idx];
-                if (can_num <= 0) {
-                    // 这一判断也包括remain_nums[step_idx] == 0的情况
-                    continue; // 未来锁定的数量大于等于待加工数量，跳过
-                }
-
-                if (step->time_unit != 0) {
-                    // 此时流转条件一定为 inCond = outCond = 1
-                    if (remain_nums[step_idx] != order->plan_num) {
-                        continue; // 非秒工序，且上一工序未全部完成，跳过
-                    }
-                    // 如果时间单位为天，只在白班开始
-                    if (step->time_unit == 2 && per % 2 == 1) {
-                        continue; // 跳过夜班
-                    }
-
-                    if (locked_nums[step_idx] != 0) {
-                        // 锁定数量不为0，检查是否会重叠
-                        bool overlap = false;
-                        // 不减一的话，可以保证最小相隔1个时间单位
-                        for (int i = per+1; i < per + order->process_time[step_idx] * step->time_unit; ++i) {
-                            if (i >= order->plan.size()) {
-                                order->plan.resize(i+1, Period(progress_size));
-                                break; // 可以终止了
-                            }
-                            for (Cell c : order->plan[i].cells[step_idx]) {
-                                if (c.locked) {
-                                    overlap = true;
-                                    break;
+                        if (step_arg->locked_num != 0) {
+                            // 锁定数量不为0，检查是否会重叠
+                            bool overlap = false;
+                            // 不减一的话，可以保证最小相隔1个时间单位
+                            for (int tp = per+1; tp < per + step_arg->time * step->time_unit; ++tp) {
+                                if (tp >= order->plan.size()) {
+                                    order->plan.resize(tp+1, Period(order->process));
+                                    break; // 可以终止了
                                 }
+                                for (Cell c : order->plan[tp].cells[i][j]) {
+                                    if (c.locked) {
+                                        overlap = true;
+                                        break;
+                                    }
+                                }
+                                if (overlap) break;
                             }
-                            if (overlap) {
-                                break;
-                            }
+                            if (overlap) continue; // 有重叠，跳过
                         }
-                        if (overlap) {
-                            continue; // 有重叠，跳过
+
+                        int per_cnt = step_arg->time * step->time_unit;
+
+                        order->plan[per].cells[i][j].push_back(
+                            Cell(step->machs[0], can_num, per_cnt, false)); // 开始单元
+
+                        if (per + per_cnt > order->plan.size()) {
+                            order->plan.resize(per + per_cnt, Period(order->process));
                         }
+                        for (int to = 1; to < per_cnt - 1; ++to) {
+                            order->plan[per + to].cells[i][j].push_back(
+                                Cell(step->machs[0], 0, per_cnt - to, false)); // 中间单元
+                        }
+                        if (per_cnt > 1) {
+                            order->plan[per + per_cnt - 1].cells[i][j].push_back(
+                                Cell(step->machs[0], can_num, 1, false)); // 结束单元
+                            // 这里利用锁定机制
+                            step_arg->locked_num += can_num; // 锁定数量增加
+                            // 会在遍历到未来的结束单元时，当作锁定数量处理
+                        }
+                        
+                        continue; // 跳出，继续下一个工序
                     }
-
-                    // 上一工序全部完成，且当前工序为非秒工序
-                    int per_cnt = order->process_time[step_idx] * step->time_unit;
-
-                    order->plan[per].cells[step_idx].push_back(
-                        Cell(_machs[step_idx], can_num, per_cnt, false)); // 开始单元
-
-                    if (per + per_cnt > order->plan.size()) {
-                        order->plan.resize(per + per_cnt, Period(progress_size));
-                    }
-                    for (int i = 1; i < per_cnt - 1; ++i) {
-                        order->plan[per + i].cells[step_idx].push_back(
-                            Cell(_machs[step_idx], 0, per_cnt - i, false)); // 中间单元
-                    }
-                    if (per_cnt > 1) {
-                        order->plan[per + per_cnt - 1].cells[step_idx].push_back(
-                            Cell(_machs[step_idx], can_num, 1, false)); // 结束单元
-                        // 这里利用锁定机制
-                        locked_nums[step_idx] += can_num; // 锁定数量增加
-                        // 会在遍历到未来的结束单元时，当作锁定数量处理
-                    } 
-                    //else { // per_cnt == 1 既是开始单元也是结束单元
-                        // 无法利用锁定机制，直接调整remain_nums
-                      //  remain_nums[step_idx] -= can_num; // 减少待加工数量
-                      //  remain_nums[step_idx+1] += can_num; // 增加待加工数量
-                    //}
                     
-                    day_unit = true;
-                    // break;
-                    continue; // 直接跳出，继续下一个工序
-                }
+                    // 取消对秒单位工序流转条件的判断
 
-                // TODO: 需要设置外部检查机制, 保证初始进度符合流转条件，（或者...只要没有bug就行）
-                if (step->inCond && step_idx > 0 && remain_nums[step_idx-1] != 0) {
-                    // 流转条件为全部，且上一工序未全部完成，跳过
-                    continue;
-                }
-
-                if (step_idx > 0 && order->process->steps[step_idx-1]->outCond && remain_nums[step_idx-1] != 0) {
-                    // 上一工序流转（出）条件为全部完成，且上一工序未全部完成，跳过
-                    continue;
-                }
-
-                // 选择负荷最小设备
-                Machine* mach = nullptr;
-                double min_load = 1e9;
-                for (Machine* m : step->machs) {
-                    if (m->load.size() <= per) {
-                        m->load.resize(per+1, 0);
-                    }
-                    // 判断是否为休息日
-                    if (m->rest_day & (1 << ((week_offset + per/2)) % 7)) {
-                        continue;
-                    }
-                    // 判断是否为工作时间
-                    if (m->work_time == 1 && per % 2 == 1) { // 白班, 遇上夜班跳过
-                        continue;
-                    } else if (m->work_time == 2 && per % 2 == 0) { // 夜班, 遇上白班跳过
-                        continue;
-                    }
-                    double load = m->load[per];
-                    if (load < min_load && m->capacity - load > MIN_TIME) {
-                        min_load = load;
-                        mach = m;
-                    }
-                }
-                if (mach == nullptr) {
-                    continue; // 没有可用设备，跳过
-                }
-
-                // 计算剩余负荷可加工数量
-                can_num = std::min(remain_nums[step_idx] - locked_nums[step_idx], 
-                    static_cast<int>((mach->capacity - min_load) * mach->urate * 3600 / order->process_time[step_idx]));
-                if (can_num <= 0) {
-                    continue; // 无法加工，跳过
-                }
-                // 再算一遍负荷，消除浮点误差
-                double load = can_num * order->process_time[step_idx] / 3600.0 / mach->urate;
-                if (mach->load.size() <= per) {
-                    mach->load.resize(per+1, 0);
-                }
-                mach->load[per] += load;
-
-                order->plan[per].cells[step_idx].push_back(
-                    Cell(mach, can_num, load, false));
-            }
-            //if (!day_unit) {
-            
-            // 集中更新remain_nums
-            for (int j = 0; j < progress_size; ++j) {
-                for (Cell c : order->plan[per].cells[j]) {
-                    if (c.num == 0) { // 数量为0，跳过
-                        continue;
-                    }
-                    if (order->process->steps[j]->time_unit != 0) {
-                        if (c.time == 1) { // 结束单元
-                            remain_nums[j] -= c.num;
-                            remain_nums[j+1] += c.num;
+                    // 选择负荷最小设备
+                    Machine* mach = nullptr;
+                    double min_load = 1e9;
+                    for (Machine* m : step->machs) {
+                        if (m->load.size() <= per) {
+                            m->load.resize(per+1, 0);
                         }
-                        continue;
+                        // 判断是否为休息日
+                        if (m->rest_day & (1 << ((week_offset + per/2)) % 7)) {
+                            continue;
+                        }
+                        // 判断是否为工作时间
+                        if (m->work_time == 1 && per % 2 == 1) { // 白班, 遇上夜班跳过
+                            continue;
+                        } else if (m->work_time == 2 && per % 2 == 0) { // 夜班, 遇上白班跳过
+                            continue;
+                        }
+                        double load = m->load[per];
+                        if (load < min_load && m->capacity - load > MIN_TIME) {
+                            min_load = load;
+                            mach = m;
+                        }
                     }
-                    remain_nums[j] -= c.num;
-                    remain_nums[j+1] += c.num;
+                    if (mach == nullptr) {
+                        continue; // 没有可用设备，跳过
+                    }
+
+                    // 计算剩余负荷可加工数量
+                    can_num = std::min(can_num, 
+                        static_cast<int>((mach->capacity - min_load) * mach->urate * 3600 / step_arg->time));
+                    if (can_num <= 0) {
+                        continue; // 无法加工，跳过
+                    }
+                    // 再算一遍负荷，消除浮点误差
+                    double load = can_num * step_arg->time / 3600.0 / mach->urate;
+                    if (mach->load.size() <= per) {
+                        mach->load.resize(per+1, 0);
+                    }
+                    mach->load[per] += load;
+
+                    order->plan[per].cells[i][j].push_back(
+                        Cell(mach, can_num, load, false));
+                    
                 }
             }
-            per += 1;
-            //}/   
-        }
+            // 集中更新remain_num和progress
+            for (int i = 0; i < order->plan[per].size(); ++i) {
+                int the_num = 0; // 该工序的加工数量
+                for (int j = 0; j < order->plan[per].cells[i].size(); ++j) {
+                    for (Cell &cell : order->plan[per].cells[i][j]) {
+                        if (cell.num == 0) continue; // 跳过
+                        StepArg *step_arg = order->step_args[i][j];
+                        Step *step = step_arg->step;
+                        if (step->time_unit != 0) {
+                            // 如果时间单位不是秒
+                            if (cell.time == 1) { // 结束单元
+                                step_arg->remain_num -= cell.num;
+                                step_arg->progress += cell.num;
+                                the_num += cell.num;
+                            }
+                        } else {
+                            // 秒单位工序
+                            // 这里不需要判断流转条件了
+                            step_arg->remain_num -= cell.num;
+                            step_arg->progress += cell.num;
+                            the_num += cell.num;
+                        }
+                    }
+                }
 
-        order->actual_pers = per;
-        optimize(order);
+                // 更新下一工序的remian_num
+                for (int j = 0; i+1 < step_args.size() && the_num && j < order->step_args[i+1].size(); ++j) {
+                    StepArg *step_arg = order->step_args[i+1][j];
+                    step_arg->remain_num += std::min(step_arg->alloc_num - step_arg->remain_num, the_num);
+                    the_num -= step_arg->remain_num;
+                }
+            }
+
+            // 判断是否完成
+            bool finished = true;
+            for (StepArg *step_arg : order->step_args[order->step_args.size()-1]) {
+                if (step_arg->progress < step_arg->alloc_num) {
+                    finished = false;
+                    break;
+                }
+            }
+            if (finished) {
+                // 完成了，跳出循环
+                break;
+            }
+        }
     }
 }
 

@@ -82,6 +82,16 @@ struct Period
 
 struct StepArg
 {
+    StepArg() : step(nullptr) {}
+    StepArg(Step *s, int an, int t, int p)
+    {
+        step = s;
+        alloc_num = an;
+        time = t;
+        progress = p;
+
+        locked_num = 0;
+    }
     Step *step; // 工序
     int alloc_num; // 分配数量
     int time; // 工序时间
@@ -89,6 +99,7 @@ struct StepArg
 
     // 计算过程参数
     int locked_num; // 锁定数量
+    int remain_num; // 剩余数量
 
     bool operator<(const StepAlloc& other) const
     {
@@ -111,7 +122,7 @@ struct Order
     // 工艺
     Process* process;
     // 工序分配数量
-    std::vector<std::vector<StepArg*>> step_args; 
+    std::vector<std::vector<StepArg*> > step_args; 
 
     // 交货日期
     std::string deadline;
